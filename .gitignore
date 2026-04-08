@@ -1,0 +1,14 @@
+# Entorno virtual
+valida_venv/
+
+# Archivos de caché de Python
+__pycache__/
+*.pyc
+
+# Archivos de configuración local (si los hay)
+.env
+*.log
+
+# Archivos específicos de IDE (opcional)
+.vscode/
+.idea/
