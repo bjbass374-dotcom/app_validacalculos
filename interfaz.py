@@ -56,6 +56,7 @@ from PyQt6.QtGui import QFont, QPalette, QColor
 
 import data_TH
 import data_patrones
+import data_comparadores
 import densidad_aire
 import masa_abba   # Asegúrate de que el archivo se llame massa_abba.py (con doble 's')
 
@@ -387,7 +388,10 @@ class MainWindow(QMainWindow):
         self.tabla.setHorizontalHeaderLabels([f"Ciclo {i+1}" for i in range(CICLOS)])
         self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.tabla.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.tabla.setFixedHeight(185)
+        self.tabla.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.tabla.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.tabla.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        #self.tabla.setFixedHeight(185)
 
         # Matrices de acceso directo
         self.mediciones = [[None]*CICLOS for _ in range(4)]
@@ -464,7 +468,7 @@ class MainWindow(QMainWindow):
                 b1 = float(self.mediciones[1][col].text())
                 b2 = float(self.mediciones[2][col].text())
                 a2 = float(self.mediciones[3][col].text())
-                dm = ((a1 + a2) / 2) - ((b1 + b2) / 2)
+                dm = ((b1 + b2) / 2)-((a1 + a2) / 2) 
                 self.delta[col].setText(f"{dm:.6g}")
             except ValueError:
                 self.delta[col].clear()
@@ -511,11 +515,11 @@ class MainWindow(QMainWindow):
         u_p = th_data["u_p"]
 
         # ---------- 3. Densidad del aire (Monte Carlo) ----------
-        rho_mean, u_rho = densidad_aire.monte_carlo_density(
+        rho_a, u_rho_a = densidad_aire.monte_carlo_density(
             t_avg, h_avg, p_avg, u_t, u_h, u_p, N=10000
         )
-        self.resultado[0].setText(f"ρ_aire = {rho_mean:.6f} kg/m³")
-        self.resultado[1].setText(f"u(ρ_aire) = {u_rho:.6f} kg/m³")
+        self.resultado[0].setText(f"ρ_aire = {rho_a:.6f} kg/m³")
+        self.resultado[1].setText(f"u(ρ_aire) = {u_rho_a:.6f} kg/m³")
         self.resultado[2].setText("N_MC = 100000")
 
         # ---------- 4. Datos del patrón (misma masa nominal que el DUT) ----------
@@ -580,41 +584,59 @@ class MainWindow(QMainWindow):
         if len(ciclos) == 0:
             print("No hay ciclos válidos para calcular masa convencional.")
             return
+        
+        #----Datos del comparador----------------
+        # Obtener el código del comparador seleccionado en la interfaz
+        comparador_cod = self.sel_comparador.currentText()   # Ajusta el nombre del combo box
+
+        # Verificar que exista en el diccionario de comparadores
+        if comparador_cod not in data_comparadores.COMPARADORES:
+            print(f"Comparador '{comparador_cod}' no encontrado.")
+            return
+
+        # Obtener el diccionario del comparador
+        comparador = data_comparadores.COMPARADORES[comparador_cod]
+
+        # Extraer los valores deseados
+        d = comparador["d"]
+        Ecc = comparador["Ecc"]
+
+
+
 
         # ---------- 7. Cálculo de masa convencional (Monte Carlo) ----------
         # Usamos N=100000 iteraciones
-        m_ct_mean, m_ct_std = masa_abba.monte_carlo_masa_abba(
+        m_ct, u_m_ct = masa_abba.calculo_masa_abba(
             m_cr=m_cr, u_cr=u_cr,
             rho_t=rho_t, u_rho_t=u_rho_t,
             rho_r=rho_r, u_rho_r=u_rho_r,
-            t_avg=t_avg, h_avg=h_avg, p_avg=p_avg,
-            u_t=u_t, u_h=u_h, u_p=u_p,
+            rho_a=rho_a, u_rho_a=u_rho_a,
+            d=d, Ecc=Ecc,
             mediciones=ciclos,
-            N=10000                     # ← cambiado de 10000 a 100000
         )
 
-        if m_ct_mean is None:
+        if m_ct is None:
             print("Error en el cálculo de masa convencional.")
             return
 
         # Convertir masa convencional a la unidad del DUT
         unidad_dut = self.sel_unidades_dut.currentText()
         if unidad_dut == "mg":
-            masa_mostrar = m_ct_mean * 1e6
+            masa_mostrar = m_ct * 1e6
             unidad_masa = "mg"
         elif unidad_dut == "g":
-            masa_mostrar = m_ct_mean * 1e3
+            masa_mostrar = m_ct * 1e3
             unidad_masa = "g"
         else:   # kg
-            masa_mostrar = m_ct_mean
+            masa_mostrar = m_ct
             unidad_masa = "kg"
 
         # Incertidumbre siempre en mg (1 kg = 1e6 mg)
-        u_mg = m_ct_std * 1e6
+        u_mg = u_m_ct * 1e6
 
         self.resultado[3].setText(f"Masa convencional = {masa_mostrar:.6f} {unidad_masa}")
         self.resultado[4].setText(f"u(masa) = {u_mg:.6f} mg")
-        self.resultado[5].setText("N_MC = 100000")
+        self.resultado[5].setText("k = 1")
 
 
 # ─── Entry point ──────────────────────────────────────────────────────────────
