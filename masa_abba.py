@@ -1,7 +1,7 @@
 import numpy as np
 
 def calculo_masa_abba(m_cr, u_cr, 
-                          rho_t, u_rho_t, 
+                          rho_t, u_rho_t,  deriva_r, rho_a1,
                           rho_r, u_rho_r,
                           rho_a, u_rho_a,
                           d, Ecc,
@@ -46,21 +46,26 @@ def calculo_masa_abba(m_cr, u_cr,
     u_w=np.std(delta_mc)/np.sqrt(n_ciclos)
 
     #***2. Incertidumbre de la pesa de referencia **********************
-    u_m_cr=u_cr/2
+    u_m_cr=u_cr
+    
+    #***3. Incertidumbre debira a la deriva pesa de referencia **********************
+    u_der_cr=deriva_r/np.sqrt(3)
 
-    #***3. Incertidumbre de la correccion por empuje del aire **********************
+    #***4. Incertidumbre de la correccion por empuje del aire **********************
     u_cb=np.sqrt((m_cr*u_rho_a*((rho_r-rho_t)/(rho_t*rho_r)))**2+(m_cr*(rho_a-rho_0)*u_rho_t/(rho_t**2))**2+(m_cr*(rho_a-rho_0)*u_rho_r/(rho_r**2))**2)
-
-    #***4. Incertidumbre debida a la resolucion del instrumento para pesar **********************
+    #u_cb=np.sqrt((m_cr*u_rho_a*((rho_r-rho_t)/(rho_t*rho_r)))**2+(m_cr*(rho_a-rho_0)*u_rho_t/(rho_t**2))**2+m_cr**2*(rho_a-rho_0)*((rho_a-rho_0)-2*(rho_a1-rho_0))*u_rho_r**2/(rho_r**4))
+    #u_cb=np.sqrt((m_cr*u_rho_a*((rho_r-rho_t)/(rho_t*rho_r)))**2+(m_cr*(rho_a-rho_0)*u_rho_t/(rho_t**2))**2+m_cr**2*(rho_a-rho_0)*((rho_a-rho_0)-2*np.abs(rho_a1-rho_0))*u_rho_r**2/(rho_r**4))
+    
+    #***5. Incertidumbre debida a la resolucion del instrumento para pesar **********************
     u_d=(d/np.sqrt(12))*np.sqrt(2)
 
-    #***5. Incertidumbre debida a la excentricidad del instrumento para pesar **********************
+    #***6. Incertidumbre debida a la excentricidad del instrumento para pesar **********************
     u_E=Ecc/np.sqrt(12) #se debe corregir, pero se considera 0 inicialmente
 
     #***6. Incertidumbre debida al magnetismo en la pesa (se considera 0) **********************
-    u_mag=0 #se debe corregir, pero se considera 0 inicialmente
-
-    u_m_ct=np.sqrt(u_w**2+u_m_cr**2+u_cb**2+u_d**2+u_E**2+u_mag**2)
 
 
-    return m_ct, u_m_ct
+    u_m_ct=np.sqrt(u_w**2+u_m_cr**2+u_cb**2+u_d**2+u_E**2+u_der_cr**2)
+
+    
+    return m_ct, u_m_ct, u_w, u_m_cr, u_der_cr, u_cb, u_d, u_E

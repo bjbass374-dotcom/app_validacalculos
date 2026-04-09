@@ -45,6 +45,7 @@ Variables de acceso a los datos capturados (atributos del objeto `app` o ventana
 
 import sys
 
+
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QGridLayout, QGroupBox, QLabel, QLineEdit, QComboBox, QPushButton,
@@ -182,6 +183,8 @@ QFrame#separator {{
 }}
 """
 
+
+        
 
 # ─── Helper widgets ────────────────────────────────────────────────────────────
 
@@ -440,6 +443,7 @@ class MainWindow(QMainWindow):
         gb = QGroupBox("RESULTADOS")
         lay = QVBoxLayout(gb)
 
+        # Botón calcular
         btn_lay = QHBoxLayout()
         self.btn_calcular = QPushButton("CALCULAR")
         self.btn_calcular.setObjectName("btn_calcular")
@@ -448,6 +452,7 @@ class MainWindow(QMainWindow):
         btn_lay.addStretch()
         lay.addLayout(btn_lay)
 
+        # Resultados principales (6 campos)
         self.resultado = [ro_input(font_size=14, height=45) for _ in range(6)]
         for row_i in range(2):
             row_lay = QHBoxLayout()
@@ -455,6 +460,30 @@ class MainWindow(QMainWindow):
                 idx = row_i * 3 + col_i
                 row_lay.addWidget(lbl(f"Resultado {idx+1}:"))
                 row_lay.addWidget(self.resultado[idx])
+            lay.addLayout(row_lay)
+
+        # Separador visual
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
+        lay.addWidget(line)
+
+        # Componentes de incertidumbre
+        lay.addWidget(section_title("COMPONENTES DE INCERTIDUMBRE (mg)"))
+        self.comp_incertidumbre = []
+        comp_labels = ["u_w (proceso)", "u_m_cr (patrón)", "u_deriva_r (deriva)",
+                    "u_cb (empuje)", "u_d (division)", "u_E (excentricidad)"]
+        # Distribuir en 2 filas de 3 columnas
+        for row_i in range(2):
+            row_lay = QHBoxLayout()
+            for col_i in range(3):
+                idx = row_i * 3 + col_i
+                lb = lbl(comp_labels[idx])
+                lb.setFixedWidth(150)
+                row_lay.addWidget(lb)
+                entry = ro_input(font_size=12, height=30, bg_color="#edf2f7")
+                self.comp_incertidumbre.append(entry)
+                row_lay.addWidget(entry)
             lay.addLayout(row_lay)
 
         return gb
@@ -548,8 +577,11 @@ class MainWindow(QMainWindow):
         peso_patron = patron["pesas"][key]
         m_cr = peso_patron["m_cr"]
         u_cr = peso_patron["u_cr"]
+        deriva_r = peso_patron["deriva_r"]
+        rho_a1 = peso_patron["rho_a1"]
         rho_r = peso_patron["rho_r"]
         u_rho_r = peso_patron["u_rho_r"]
+
 
         # ---------- 5. Datos del DUT (densidad) ----------
         try:
@@ -606,14 +638,22 @@ class MainWindow(QMainWindow):
 
         # ---------- 7. Cálculo de masa convencional (Monte Carlo) ----------
         # Usamos N=100000 iteraciones
-        m_ct, u_m_ct = masa_abba.calculo_masa_abba(
-            m_cr=m_cr, u_cr=u_cr,
+        m_ct, u_m_ct, u_w, u_m_cr, u_der_cr, u_cb, u_d, u_E = masa_abba.calculo_masa_abba(
+            m_cr=m_cr, u_cr=u_cr, deriva_r=deriva_r, rho_a1=rho_a1,
             rho_t=rho_t, u_rho_t=u_rho_t,
             rho_r=rho_r, u_rho_r=u_rho_r,
             rho_a=rho_a, u_rho_a=u_rho_a,
             d=d, Ecc=Ecc,
             mediciones=ciclos,
         )
+        
+        # Convertir cada componente a mg (multiplicar por 1e6)
+        self.comp_incertidumbre[0].setText(f"{u_w*1e6:.6f}")
+        self.comp_incertidumbre[1].setText(f"{u_m_cr*1e6:.6f}")
+        self.comp_incertidumbre[2].setText(f"{u_der_cr*1e6:.6f}")
+        self.comp_incertidumbre[3].setText(f"{u_cb*1e6:.6f}")
+        self.comp_incertidumbre[4].setText(f"{u_d*1e6:.6f}")
+        self.comp_incertidumbre[5].setText(f"{u_E*1e6:.6f}")
 
         if m_ct is None:
             print("Error en el cálculo de masa convencional.")
@@ -653,4 +693,23 @@ def main():
 
 
 if __name__ == "__main__":
+    # 1. Crear la aplicación (necesaria para cualquier widget)
+    app = QApplication(sys.argv)
+    app.setStyleSheet(STYLE_SHEET)
+    app.setFont(QFont("Segoe UI", 10))
+
+    # 2. Diálogo de contraseña
+    from PyQt6.QtWidgets import QInputDialog, QLineEdit
+    password, ok = QInputDialog.getText(
+        None, "Acceso restringido", "Ingrese la contraseña:",
+        QLineEdit.EchoMode.Password
+    )
+    if not ok or password != "labmasa2026":
+        print("Contraseña incorrecta. Acceso denegado.")
+        sys.exit(1)  # Sale sin mostrar la ventana principal
+
+    # 3. Si la contraseña es correcta, crear y mostrar la ventana
+    win = MainWindow()
+    win.show()
+    sys.exit(app.exec())
     main()
