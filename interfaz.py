@@ -149,7 +149,7 @@ QTableWidget QTableWidgetItem {{
 }}
 QPushButton#btn_calcular {{
     background: {CLR_BTN};
-    color: white;
+  m_c  color: white;
     border: none;
     border-radius: 8px;
     padding: 10px 30px;
@@ -471,8 +471,8 @@ class MainWindow(QMainWindow):
         # Componentes de incertidumbre
         lay.addWidget(section_title("COMPONENTES DE INCERTIDUMBRE (mg)"))
         self.comp_incertidumbre = []
-        comp_labels = ["u_w (proceso)", "u_m_cr (patrón)", "u_deriva_r (deriva)",
-                    "u_cb (empuje)", "u_d (division)", "u_E (excentricidad)"]
+        comp_labels = ["m_cr (kg)", "u_m_cr (mg)", "rho_a (kg/m3)",
+                    "u_rho_a (kg/m3)", "rho_r (kg/m3)", "u_rho_r (kg/m3)"]
         # Distribuir en 2 filas de 3 columnas
         for row_i in range(2):
             row_lay = QHBoxLayout()
@@ -638,7 +638,7 @@ class MainWindow(QMainWindow):
 
         # ---------- 7. Cálculo de masa convencional (Monte Carlo) ----------
         # Usamos N=100000 iteraciones
-        m_ct, u_m_ct, u_w, u_m_cr, u_der_cr, u_cb, u_d, u_E = masa_abba.calculo_masa_abba(
+        m_ct, u_m_ct, m_cr, u_m_cr, rho_a, u_rho_a, rho_t, u_rho_t, rho_r, u_rho_r = masa_abba.calculo_masa_abba(
             m_cr=m_cr, u_cr=u_cr, deriva_r=deriva_r, rho_a1=rho_a1,
             rho_t=rho_t, u_rho_t=u_rho_t,
             rho_r=rho_r, u_rho_r=u_rho_r,
@@ -647,13 +647,13 @@ class MainWindow(QMainWindow):
             mediciones=ciclos,
         )
         
-        # Convertir cada componente a mg (multiplicar por 1e6)
-        self.comp_incertidumbre[0].setText(f"{u_w*1e6:.6f}")
+        # Convertir cada componente 
+        self.comp_incertidumbre[0].setText(f"{m_cr:.8f}")
         self.comp_incertidumbre[1].setText(f"{u_m_cr*1e6:.6f}")
-        self.comp_incertidumbre[2].setText(f"{u_der_cr*1e6:.6f}")
-        self.comp_incertidumbre[3].setText(f"{u_cb*1e6:.6f}")
-        self.comp_incertidumbre[4].setText(f"{u_d*1e6:.6f}")
-        self.comp_incertidumbre[5].setText(f"{u_E*1e6:.6f}")
+        self.comp_incertidumbre[2].setText(f"{rho_a:.6f}")
+        self.comp_incertidumbre[3].setText(f"{u_rho_a:.6f}")
+        self.comp_incertidumbre[4].setText(f"{rho_r:.6f}")
+        self.comp_incertidumbre[5].setText(f"{u_rho_r:.6f}")
 
         if m_ct is None:
             print("Error en el cálculo de masa convencional.")
